@@ -226,6 +226,9 @@ static const struct MenuAction sMenuActions[] = {
 
 static const u8 sMenuActionIndices_Field[] = {ACTION_USE, ACTION_GIVE, ACTION_EXIT};
 static const u8 sMenuActionIndices_UnionRoom[] = {ACTION_GIVE, ACTION_EXIT};
+#ifdef REUSABLE_TMS
+static const u8 sMenuActionIndices_UseExit[] = {ACTION_USE, ACTION_EXIT};
+#endif
 
 static const struct YesNoFuncTable sYesNoFuncTable = {Task_PrintSaleConfirmedText, Task_SaleOfTMsCanceled};
 
@@ -721,9 +724,11 @@ static void List_ItemPrintFunc(u8 windowId, u32 itemIndex, u8 y)
     {
         if (!IS_HM(BagGetItemIdByPocketPosition(POCKET_TM_CASE, itemIndex)))
         {
+#ifndef REUSABLE_TMS
             ConvertIntToDecimalStringN(gStringVar1, BagGetQuantityByPocketPosition(POCKET_TM_CASE, itemIndex), STR_CONV_MODE_RIGHT_ALIGN, 3);
             StringExpandPlaceholders(gStringVar4, gText_TimesStrVar1);
             TMCase_Print(windowId, FONT_SMALL, gStringVar4, 126, y, 0, 0, TEXT_SKIP_DRAW, COLOR_DARK);
+#endif
         }
         else
         {
@@ -947,6 +952,15 @@ static void Task_SelectedTMHM_Field(u8 taskId)
     
     // Create context window
     TMCase_SetWindowBorder2(WIN_SELECTED_MSG);
+#ifdef REUSABLE_TMS
+    if (!IS_HM(gSpecialVar_ItemId))
+    {
+        AddContextMenu(&sTMCaseDynamicResources->contextMenuWindowId, WIN_GIVE_EXIT);
+        sTMCaseDynamicResources->menuActionIndices = sMenuActionIndices_UseExit;
+        sTMCaseDynamicResources->numMenuActions = ARRAY_COUNT(sMenuActionIndices_UseExit);
+    }
+    else
+#endif
     if (!MenuHelpers_IsLinkActive() && InUnionRoom() != TRUE)
     {
         // Regular TM/HM context menu
@@ -1124,8 +1138,9 @@ static void Action_Exit(u8 taskId)
 
 static void Task_SelectedTMHM_GiveParty(u8 taskId)
 {
-    s16 * data = gTasks[taskId].data;
-
+#ifdef REUSABLE_TMS
+    PrintError_ItemCantBeHeld(taskId);
+#else
     if (!IS_HM(BagGetItemIdByPocketPosition(POCKET_TM_CASE, tSelection)))
     {
         sTMCaseDynamicResources->nextScreenCallback = CB2_GiveHoldItem;
@@ -1136,12 +1151,14 @@ static void Task_SelectedTMHM_GiveParty(u8 taskId)
         // Can't hold "important" items (e.g. key items)
         PrintError_ItemCantBeHeld(taskId);
     }
+#endif
 }
 
 static void Task_SelectedTMHM_GivePC(u8 taskId)
 {
-    s16 * data = gTasks[taskId].data;
-
+#ifdef REUSABLE_TMS
+    PrintError_ItemCantBeHeld(taskId);
+#else
     if (!IS_HM(BagGetItemIdByPocketPosition(POCKET_TM_CASE, tSelection)))
     {
         sTMCaseDynamicResources->nextScreenCallback = CB2_ReturnToPokeStorage;
@@ -1152,12 +1169,20 @@ static void Task_SelectedTMHM_GivePC(u8 taskId)
         // Can't hold "important" items (e.g. key items)
         PrintError_ItemCantBeHeld(taskId);
     }
+#endif
 }
 
 static void Task_SelectedTMHM_Sell(u8 taskId)
 {
     s16 * data = gTasks[taskId].data;
 
+#ifdef REUSABLE_TMS
+    if (!IS_HM(gSpecialVar_ItemId))
+    {
+        PrintMessageWithFollowupTask(taskId, GetDialogBoxFontId(), gText_CantSellTMs, CloseMessageAndReturnToList);
+        return;
+    }
+#endif
     if (ItemId_GetPrice(gSpecialVar_ItemId) == 0)
     {
         // Can't sell TM/HMs with no price (by default this is just the HMs)

@@ -347,6 +347,11 @@
 #define ITEM_TM48 336
 #define ITEM_TM49 337
 #define ITEM_TM50 338
+
+// When defined, TMs are not consumed when used to teach moves, cannot be sold, and TM marts allow
+// only one of each TM (no stack). Comment out to restore vanilla TM behavior.
+#define REUSABLE_TMS
+
 #define ITEM_HM01 339
 #define ITEM_HM02 340
 #define ITEM_HM03 341

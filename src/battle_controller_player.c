@@ -6,7 +6,9 @@
 #include "link.h"
 #include "m4a.h"
 #include "party_menu.h"
+#include "palette.h"
 #include "pokeball.h"
+#include "window.h"
 #include "strings.h"
 #include "pokemon_special_anim.h"
 #include "task.h"
@@ -86,6 +88,7 @@ static void HandleInputChooseTarget(void);
 static void MoveSelectionDisplayPpNumber(void);
 static void MoveSelectionDisplayPpString(void);
 static void MoveSelectionDisplayMoveType(void);
+static void MoveSelectionDisplaySplitIcon(void);
 static void MoveSelectionDisplayMoveNames(void);
 static void HandleMoveSwitching(void);
 static void WaitForMonSelection(void);
@@ -172,6 +175,9 @@ static const u8 sTargetIdentities[] = { B_POSITION_PLAYER_LEFT, B_POSITION_PLAYE
 
 // unknown unused data
 static const u8 sUnused[] = { 0x48, 0x48, 0x20, 0x5a, 0x50, 0x50, 0x50, 0x58 };
+
+static const u16 sSplitIconsBattle_Pal[] = INCBIN_U16("graphics/battle_interface/split_icons_battle.gbapal");
+static const u8 sSplitIconsBattle_Gfx[] = INCBIN_U8("graphics/battle_interface/split_icons_battle.4bpp");
 
 void BattleControllerDummy(void)
 {
@@ -1417,6 +1423,23 @@ static void MoveSelectionDisplayMoveType(void)
     txtPtr = StringCopy(txtPtr, gText_MoveInterfaceDynamicColors);
     StringCopy(txtPtr, gTypeNames[gBattleMoves[moveInfo->moves[gMoveSelectionCursor[gActiveBattler]]].type]);
     BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_TYPE);
+    MoveSelectionDisplaySplitIcon();
+}
+
+static void MoveSelectionDisplaySplitIcon(void)
+{
+    u16 move;
+    struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+
+    move = moveInfo->moves[gMoveSelectionCursor[gActiveBattler]];
+    LoadPalette(sSplitIconsBattle_Pal, BG_PLTT_ID(10), sizeof(sSplitIconsBattle_Pal));
+    /* Palette 10 is for the icon; index 14 must match battle UI bg (palette 5) or the window shows as a white patch */
+    gPlttBufferUnfaded[BG_PLTT_ID(10) + 14] = gPlttBufferUnfaded[BG_PLTT_ID(5) + 14];
+    gPlttBufferFaded[BG_PLTT_ID(10) + 14] = gPlttBufferFaded[BG_PLTT_ID(5) + 14];
+    FillWindowPixelBuffer(B_WIN_PSS_ICON, PIXEL_FILL(0xE));
+    BlitBitmapToWindow(B_WIN_PSS_ICON, sSplitIconsBattle_Gfx + (4 * TILE_SIZE_4BPP) * gBattleMoves[move].category, 0, 0, 16, 16);
+    PutWindowTilemap(B_WIN_PSS_ICON);
+    CopyWindowToVram(B_WIN_PSS_ICON, COPYWIN_FULL);
 }
 
 void MoveSelectionCreateCursorAt(u8 cursorPosition, u8 arg1)
@@ -2200,7 +2223,7 @@ static void PlayerHandleDrawTrainerPic(void)
     gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = gActiveBattler;
     gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = DISPLAY_WIDTH;
     gSprites[gBattlerSpriteIds[gActiveBattler]].data[0] = -2;
-    gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSlideIn;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSpawn;
     gBattlerControllerFuncs[gActiveBattler] = CompleteOnBattlerSpriteCallbackDummy;
 }
 

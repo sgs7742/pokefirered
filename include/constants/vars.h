@@ -191,7 +191,8 @@
 #define VAR_MAP_SCENE_MT_MOON_B2F                                              0x408B
 
 
-#define VAR_0x408C                 0x408C
+// Stores item ID of last used REPEL for reuse prompt when steps run out
+#define VAR_REPEL_LAST_USED        0x408C
 #define VAR_0x408D                 0x408D
 #define VAR_0x408E                 0x408E
 #define VAR_0x408F                 0x408F

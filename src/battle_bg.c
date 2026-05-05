@@ -205,9 +205,9 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] = {
     },
     [B_WIN_PP] = {
         .bg = 0,
-        .tilemapLeft = 21,
+        .tilemapLeft = 23,
         .tilemapTop = 55,
-        .width = 3,
+        .width = 2,
         .height = 2,
         .paletteNum = 5,
         .baseBlock = 0x290
@@ -219,25 +219,27 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] = {
         .width = 8,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x296
+        .baseBlock = 0x298
     },
+    /* Width 4: columns 25-28 only (move row must stay inside same 8-tile band as B_WIN_MOVE_TYPE: 21-28) */
     [B_WIN_PP_REMAINING] = {
         .bg = 0,
-        .tilemapLeft = 24,
+        .tilemapLeft = 25,
         .tilemapTop = 55,
-        .width = 5,
+        .width = 4,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x2a6
+        .baseBlock = 0x2a8
     },
-    [B_WIN_DUMMY] = {
+    /* Same left edge as B_WIN_MOVE_TYPE so the glyph stays inside the panel border */
+    [B_WIN_PSS_ICON] = {
         .bg = 0,
-        .tilemapLeft = 25,
-        .tilemapTop = 57,
-        .width = 0,
-        .height = 0,
-        .paletteNum = 5,
-        .baseBlock = 0x2b0
+        .tilemapLeft = 21,
+        .tilemapTop = 55,
+        .width = 2,
+        .height = 2,
+        .paletteNum = 10,
+        .baseBlock = 0x294
     },
     [B_WIN_SWITCH_PROMPT] = {
         .bg = 0,
@@ -246,7 +248,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] = {
         .width = 8,
         .height = 4,
         .paletteNum = 5,
-        .baseBlock = 0x2b0
+        .baseBlock = 0x2b2
     },
     [B_WIN_LEVEL_UP_BOX] = {
         .bg = 1,

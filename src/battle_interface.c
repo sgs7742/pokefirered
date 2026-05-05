@@ -1843,6 +1843,8 @@ void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elem
 
 #define B_HEALTHBAR_NUM_PIXELS 48
 #define B_HEALTHBAR_NUM_TILES  (B_HEALTHBAR_NUM_PIXELS / 8)
+// Per-frame HP loss while the bar animates (when Max HP >= bar pixel count). Lower divisor = faster drain.
+#define B_HP_BAR_DRAIN_DIVISOR 32
 #define B_EXPBAR_NUM_PIXELS    64
 #define B_EXPBAR_NUM_TILES     (B_EXPBAR_NUM_PIXELS / 8)
 
@@ -1857,7 +1859,7 @@ s32 MoveBattleBar(u8 battlerId, u8 healthboxSpriteId, u8 whichBar, u8 unused)
                                           gBattleSpritesDataPtr->battleBars[battlerId].receivedValue,
                                           &gBattleSpritesDataPtr->battleBars[battlerId].currValue,
                                           B_HEALTHBAR_NUM_TILES,
-                                          1);
+                                          max(gBattleSpritesDataPtr->battleBars[battlerId].maxValue / B_HP_BAR_DRAIN_DIVISOR, 1));
     }
     else // exp bar
     {
@@ -1984,7 +1986,10 @@ static s32 CalcNewBarValue(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *c
 
     if (maxValue < totalPixels) // handle cases of max var having less pixels than the whole bar
     {
-        s32 incrementInQ = Q_24_8(maxValue) / totalPixels;
+        // For the HP bar, scale the low-HP fixed-point animation speed the same way as the high-HP path:
+        // use MaxHP / B_HP_BAR_DRAIN_DIVISOR instead of MaxHP / totalPixels (48).
+        // Keep EXP bar behavior unchanged (it also uses this function when maxValue < 64).
+        s32 incrementInQ = Q_24_8(maxValue) / (totalPixels == B_HEALTHBAR_NUM_PIXELS ? B_HP_BAR_DRAIN_DIVISOR : totalPixels);
 
         if (receivedValue < 0) // fill bar right
         {

@@ -60,6 +60,7 @@ static void InitBerryPouchFromBattle(void);
 static void InitTeachyTvFromBag(void);
 static void Task_InitTeachyTvFromField(u8 taskId);
 static void Task_UseRepel(u8 taskId);
+void Cycle_Through_Repels(void);
 static void RemoveUsedItem(void);
 static void Task_UsedBlackWhiteFlute(u8 taskId);
 static void ItemUseOnFieldCB_EscapeRope(u8 taskId);
@@ -565,8 +566,28 @@ static void Task_UseRepel(u8 taskId)
     {
         ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, 0xFFFF);
         VarSet(VAR_REPEL_STEP_COUNT, ItemId_GetHoldEffectParam(gSpecialVar_ItemId));
+        VarSet(VAR_REPEL_LAST_USED, gSpecialVar_ItemId);
         RemoveUsedItem();
         DisplayItemMessageInBag(taskId, FONT_NORMAL, gStringVar4, Task_ReturnToBagFromContextMenu);
+    }
+}
+
+void Cycle_Through_Repels(void)
+{
+    u8 i;
+    static const u16 sRepelCycle[] = {ITEM_REPEL, ITEM_SUPER_REPEL, ITEM_MAX_REPEL};
+
+    if (gSpecialVar_Result != FALSE)
+        return;
+
+    for (i = 0; i < ARRAY_COUNT(sRepelCycle); i++)
+    {
+        if (CheckBagHasItem(sRepelCycle[i], 1))
+        {
+            VarSet(VAR_REPEL_LAST_USED, sRepelCycle[i]);
+            gSpecialVar_Result = TRUE;
+            return;
+        }
     }
 }
 

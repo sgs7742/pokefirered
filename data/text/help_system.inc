@@ -1439,14 +1439,16 @@ Help_Text_DefineTM::
 	.string "There are many different kinds.\l"
 	.string "Moves can be taught only to those\l"
 	.string "POKéMON capable of using them.\l"
-	.string "A TM breaks after a single use.$"
+	.string "Unlike some older machines, a TM can be\l"
+	.string "used over and over and stays in your\l"
+	.string "bag after teaching a move.$"
 
 Help_Text_DefineHM::
 	.string "An HM (Hidden Machine) is a device used\n"
 	.string "to teach a HIDDEN move to a POKéMON.\l"
 	.string "A HIDDEN move can be taught only to\l"
 	.string "those POKéMON capable of using it.\l"
-	.string "Unlike a TM, an HM can be used over\l"
+	.string "Like a TM, an HM can be used over\l"
 	.string "and over. A HIDDEN move can be tough\l"
 	.string "for a POKéMON to forget.$"
 

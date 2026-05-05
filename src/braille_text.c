@@ -19,6 +19,7 @@ static void DecompressGlyph_Braille(u16);
 u16 FontFunc_Braille(struct TextPrinter *textPrinter)
 {
     u16 char_;
+    u8 repeats;
     struct TextPrinterSubStruct *sub = &textPrinter->subUnion.sub;
 
     switch (textPrinter->state)
@@ -43,6 +44,22 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
         else
             textPrinter->delayCounter = textPrinter->textSpeed;
 
+        switch (gSaveBlock2Ptr->optionsTextSpeed)
+        {
+        case OPTIONS_TEXT_SPEED_SLOW:
+            repeats = 1;
+            break;
+        case OPTIONS_TEXT_SPEED_MID:
+            repeats = 2;
+            break;
+        case OPTIONS_TEXT_SPEED_FAST:
+        default:
+            repeats = 4;
+            break;
+        }
+
+        do
+        {
         char_ = *textPrinter->printerTemplate.currentChar++;
         switch (char_)
         {
@@ -131,11 +148,16 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
             break;
         case CHAR_KEYPAD_ICON:
             textPrinter->printerTemplate.currentChar++;
+            repeats--;
+            if (repeats != 0)
+                continue;
             return RENDER_PRINT;
         }
         DecompressGlyph_Braille(char_);
         CopyGlyphToWindow(textPrinter);
         textPrinter->printerTemplate.currentX += gGlyphInfo.width + textPrinter->printerTemplate.letterSpacing;
+            repeats--;
+        } while (repeats != 0);
         return RENDER_PRINT;
     case RENDER_STATE_WAIT:
         if (TextPrinterWait(textPrinter))

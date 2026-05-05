@@ -632,6 +632,7 @@ u16 RenderText(struct TextPrinter *textPrinter)
     u16 currChar;
     s32 width;
     s32 widthHelper;
+    u8 repeats;
 
     switch (textPrinter->state)
     {
@@ -655,6 +656,22 @@ u16 RenderText(struct TextPrinter *textPrinter)
         else
             textPrinter->delayCounter = textPrinter->textSpeed;
 
+        switch (gSaveBlock2Ptr->optionsTextSpeed)
+        {
+        case OPTIONS_TEXT_SPEED_SLOW:
+            repeats = 1;
+            break;
+        case OPTIONS_TEXT_SPEED_MID:
+            repeats = 2;
+            break;
+        case OPTIONS_TEXT_SPEED_FAST:
+        default:
+            repeats = 4;
+            break;
+        }
+
+        do
+        {
         currChar = *textPrinter->printerTemplate.currentChar;
         textPrinter->printerTemplate.currentChar++;
 
@@ -809,6 +826,9 @@ u16 RenderText(struct TextPrinter *textPrinter)
             currChar = *textPrinter->printerTemplate.currentChar++;
             gGlyphInfo.width = DrawKeypadIcon(textPrinter->printerTemplate.windowId, currChar, textPrinter->printerTemplate.currentX, textPrinter->printerTemplate.currentY);
             textPrinter->printerTemplate.currentX += gGlyphInfo.width + textPrinter->printerTemplate.letterSpacing;
+            repeats--;
+            if (repeats != 0)
+                continue;
             return RENDER_PRINT;
         case EOS:
             return RENDER_FINISH;
@@ -855,6 +875,8 @@ u16 RenderText(struct TextPrinter *textPrinter)
             else
                 textPrinter->printerTemplate.currentX += gGlyphInfo.width;
         }
+            repeats--;
+        } while (repeats != 0);
         return RENDER_PRINT;
     case RENDER_STATE_WAIT:
         if (TextPrinterWait(textPrinter))

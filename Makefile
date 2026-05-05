@@ -1,7 +1,15 @@
 include config.mk
 
 # Default make rule
-all: rom
+all: prepare-level-curve rom
+
+# If you keep multiple “level curve” snapshots, treat x1.00 as the base.
+LEVEL_CURVE_DIR ?= .level_curves
+LEVEL_CURVE_BASE ?= x1.00
+
+.PHONY: prepare-level-curve
+prepare-level-curve:
+	@python3 tools/prepare_level_curve_base.py --curve-dir "$(LEVEL_CURVE_DIR)" --base "$(LEVEL_CURVE_BASE)"
 
 # Toolchain selection
 TOOLCHAIN := $(DEVKITARM)
@@ -386,13 +394,14 @@ endif
 # Elf from object files
 LDFLAGS = -Map ../../$(MAP)
 $(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS)
-	@cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB) | cat
-	@echo "cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ <objs> <libs> | cat"
-	$(FIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(GAME_REVISION) --silent
+	@cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB)
+	@echo "cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ <objs> <libs>"
 
-# Builds the rom from the elf file
+# Builds the rom from the elf file (fix header/checksum on the flat ROM, not the ELF —
+# patching the ELF first can confuse objcopy when gbafix mis-detects the file format.)
 $(ROM): $(ELF)
 	$(OBJCOPY) -O binary --gap-fill 0xFF --pad-to 0x9000000 $< $@
+	$(FIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(GAME_REVISION) --silent
 
 # Symbol file (`make syms`)
 $(SYM): $(ELF)

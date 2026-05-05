@@ -898,6 +898,13 @@ static void Task_BuyMenu(u8 taskId)
             }
             else
             {
+#ifdef REUSABLE_TMS
+                if (sShopData.martType == MART_TYPE_TMHM && itemId < ITEM_HM01 && BagGetQuantityByItemId(itemId) != 0)
+                {
+                    BuyMenuDisplayMessage(taskId, gText_AlreadyOwnTM, BuyMenuReturnToItemList);
+                    break;
+                }
+#endif
                 CopyItemName(itemId, gStringVar1);
                 BuyMenuDisplayMessage(taskId, gText_Var1CertainlyHowMany, Task_BuyHowManyDialogueInit);
             }
@@ -921,6 +928,15 @@ static void Task_BuyHowManyDialogueInit(u8 taskId)
     BuyMenuPrintItemQuantityAndPrice(taskId);
     ScheduleBgCopyTilemapToVram(0);
     maxQuantity = GetMoney(&gSaveBlock1Ptr->money) / ItemId_GetPrice(tItemId);
+#ifdef REUSABLE_TMS
+    if (sShopData.martType == MART_TYPE_TMHM && tItemId < ITEM_HM01)
+    {
+        if (BagGetQuantityByItemId(tItemId) != 0)
+            maxQuantity = 0;
+        else if (maxQuantity > 1)
+            maxQuantity = 1;
+    }
+#endif
     if (maxQuantity > 99)
         sShopData.maxQuantity = 99;
     else

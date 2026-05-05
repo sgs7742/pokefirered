@@ -399,6 +399,10 @@ static void Task_ReplaceMoveWithTMHM(u8 taskId);
 static void CB2_UseEvolutionStone(void);
 static bool8 MonCanEvolve(void);
 
+#ifdef REUSABLE_TMS
+static void ReplaceMoveTmHmRetainPp(struct Pokemon *mon, u8 slot, u16 newMove);
+#endif
+
 static EWRAM_DATA struct PartyMenuInternal *sPartyMenuInternal = NULL;
 EWRAM_DATA struct PartyMenu gPartyMenu = {0};
 static EWRAM_DATA struct PartyMenuBox *sPartyMenuBoxes = NULL;
@@ -1676,7 +1680,24 @@ static void Task_PartyMenuModifyHP(u8 taskId)
     s16 *data = gTasks[taskId].data;
 
     tHP += tHPIncrement;
-    --tHPToAdd;
+    if (tHPIncrement > 0)
+    {
+        tHPToAdd -= tHPIncrement;
+        if (tHPToAdd / tHPIncrement <= 1)
+        {
+            tHP += tHPToAdd;
+            tHPToAdd -= tHPToAdd;
+        }
+    }
+    else
+    {
+        tHPToAdd += tHPIncrement;
+        if (tHPToAdd / tHPIncrement >= -1)
+        {
+            tHP += -tHPToAdd;
+            tHPToAdd -= tHPToAdd;
+        }
+    }
     SetMonData(&gPlayerParty[tPartyId], MON_DATA_HP, &tHP);
     DisplayPartyPokemonHPCheck(&gPlayerParty[tPartyId], &sPartyMenuBoxes[tPartyId], DRAW_MENU_BOX_AND_TEXT);
     DisplayPartyPokemonHPBarCheck(&gPlayerParty[tPartyId], &sPartyMenuBoxes[tPartyId]);
@@ -4285,8 +4306,10 @@ static void CB2_UseItem(void)
     {
         GiveMoveToMon(&gPlayerParty[gPartyMenu.slotId], ItemIdToBattleMoveId(gSpecialVar_ItemId));
         AdjustFriendship(&gPlayerParty[gPartyMenu.slotId], FRIENDSHIP_EVENT_LEARN_TMHM);
+#ifndef REUSABLE_TMS
         if (gSpecialVar_ItemId < ITEM_HM01)
             RemoveBagItem(gSpecialVar_ItemId, 1);
+#endif
         SetMainCallback2(gPartyMenu.exitCallback);
     }
     else
@@ -4301,12 +4324,18 @@ static void CB2_UseTMHMAfterForgettingMove(void)
         u8 moveIdx = GetMoveSlotToReplace();
         u16 move = GetMonData(mon, moveIdx + MON_DATA_MOVE1);
         
+#ifdef REUSABLE_TMS
+        ReplaceMoveTmHmRetainPp(mon, moveIdx, ItemIdToBattleMoveId(gSpecialVar_ItemId));
+#else
         RemoveMonPPBonus(mon, moveIdx);
         SetMonMoveSlot(mon, ItemIdToBattleMoveId(gSpecialVar_ItemId), moveIdx);
+#endif
         AdjustFriendship(mon, FRIENDSHIP_EVENT_LEARN_TMHM);
         ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, mon, gSpecialVar_ItemId, move);
+#ifndef REUSABLE_TMS
         if (gSpecialVar_ItemId < ITEM_HM01)
             RemoveBagItem(gSpecialVar_ItemId, 1);
+#endif
         SetMainCallback2(gPartyMenu.exitCallback);
     }
     else
@@ -4511,7 +4540,10 @@ void ItemUseCB_MedicineStep(u8 taskId, TaskFunc func)
         {
             if (hp == 0)
                 AnimatePartySlot(gPartyMenu.slotId, 1);
-            PartyMenuModifyHP(taskId, gPartyMenu.slotId, 1, GetMonData(mon, MON_DATA_HP) - hp, Task_DisplayHPRestoredMessage);
+            if (GetMonData(mon, MON_DATA_MAX_HP) <= 48)
+                PartyMenuModifyHP(taskId, gPartyMenu.slotId, 2, GetMonData(mon, MON_DATA_HP) - hp, Task_DisplayHPRestoredMessage);
+            else
+                PartyMenuModifyHP(taskId, gPartyMenu.slotId, max(GetMonData(mon, MON_DATA_MAX_HP) / (48 / 2), 1), GetMonData(mon, MON_DATA_HP) - hp, Task_DisplayHPRestoredMessage);
             ResetHPTaskData(taskId, 0, hp);
         }
         else
@@ -4535,10 +4567,64 @@ static void Task_DisplayHPRestoredMessage(u8 taskId)
     gTasks[taskId].func = Task_ClosePartyMenuAfterText;
 }
 
+// Repeated field medicine: stay on party menu while more of the same item remain (see Simple Modifications Directory / field medicine).
+static bool8 CanRepeatFieldMedicineItemUse(void)
+{
+    u8 effectType;
+
+    if (gPartyMenu.menuType != PARTY_MENU_TYPE_FIELD)
+        return FALSE;
+    if (gPartyMenu.action != PARTY_ACTION_USE_ITEM)
+        return FALSE;
+    if (!CheckBagHasItem(gSpecialVar_ItemId, 1))
+        return FALSE;
+    if (IsItemFlute(gSpecialVar_ItemId))
+        return FALSE;
+
+    effectType = GetItemEffectType(gSpecialVar_ItemId);
+    switch (effectType)
+    {
+    case ITEM_EFFECT_HEAL_HP:
+    case ITEM_EFFECT_SACRED_ASH:
+    case ITEM_EFFECT_CURE_POISON:
+    case ITEM_EFFECT_CURE_SLEEP:
+    case ITEM_EFFECT_CURE_BURN:
+    case ITEM_EFFECT_CURE_FREEZE:
+    case ITEM_EFFECT_CURE_PARALYSIS:
+    case ITEM_EFFECT_CURE_CONFUSION:
+    case ITEM_EFFECT_CURE_INFATUATION:
+    case ITEM_EFFECT_CURE_ALL_STATUS:
+    case ITEM_EFFECT_HP_EV:
+    case ITEM_EFFECT_ATK_EV:
+    case ITEM_EFFECT_DEF_EV:
+    case ITEM_EFFECT_SPEED_EV:
+    case ITEM_EFFECT_SPATK_EV:
+    case ITEM_EFFECT_SPDEF_EV:
+    case ITEM_EFFECT_PP_UP:
+    case ITEM_EFFECT_PP_MAX:
+    case ITEM_EFFECT_HEAL_PP:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+static void Task_ReturnToPartyMenuForAnotherItem(u8 taskId)
+{
+    gTasks[taskId].func = Task_HandleChooseMonInput;
+    PartyMenuRemoveWindow(&sPartyMenuInternal->windowId[0]);
+    DisplayPartyMenuStdMessage(PARTY_MSG_USE_ON_WHICH_MON);
+}
+
 static void Task_ClosePartyMenuAfterText(u8 taskId)
 {
     if (IsPartyMenuTextPrinterActive() != TRUE)
     {
+        if (CanRepeatFieldMedicineItemUse())
+        {
+            Task_ReturnToPartyMenuForAnotherItem(taskId);
+            return;
+        }
         if (gPartyMenuUseExitCallback == FALSE)
             sPartyMenuInternal->exitCallback = NULL;
         Task_ClosePartyMenu(taskId);
@@ -4756,6 +4842,21 @@ static void DisplayLearnMoveMessageAndClose(u8 taskId, const u8 *str)
     gTasks[taskId].func = Task_ClosePartyMenuAfterText;
 }
 
+#ifdef REUSABLE_TMS
+static void ReplaceMoveTmHmRetainPp(struct Pokemon *mon, u8 slot, u16 newMove)
+{
+    u8 oldPp;
+    u8 newPp;
+
+    RemoveMonPPBonus(mon, slot);
+    oldPp = GetMonData(mon, MON_DATA_PP1 + slot, NULL);
+    SetMonMoveSlot(mon, newMove, slot);
+    newPp = GetMonData(mon, MON_DATA_PP1 + slot, NULL);
+    if (newPp > oldPp)
+        SetMonData(mon, MON_DATA_PP1 + slot, &oldPp);
+}
+#endif
+
 #define learnMoveId     data[0]
 #define learnMoveMethod data[1]
 
@@ -4809,8 +4910,10 @@ static void Task_LearnedMove(u8 taskId)
     if (learnMoveMethod == LEARN_VIA_TMHM)
     {
         AdjustFriendship(mon, FRIENDSHIP_EVENT_LEARN_TMHM);
+#ifndef REUSABLE_TMS
         if (item < ITEM_HM01)
             RemoveBagItem(item, 1);
+#endif
     }
     GetMonNickname(mon, gStringVar1);
     StringCopy(gStringVar2, gMoveNames[learnMoveId]);
@@ -4926,8 +5029,12 @@ static void Task_ReplaceMoveWithTMHM(u8 taskId)
     ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, mon, gSpecialVar_ItemId, move);
     GetMonNickname(mon, gStringVar1);
     StringCopy(gStringVar2, gMoveNames[move]);
+#ifdef REUSABLE_TMS
+    ReplaceMoveTmHmRetainPp(mon, moveIdx, gPartyMenu.learnMoveId);
+#else
     RemoveMonPPBonus(mon, moveIdx);
     SetMonMoveSlot(mon, gPartyMenu.learnMoveId, moveIdx);
+#endif
     Task_LearnedMove(taskId);
 }
 
@@ -4949,10 +5056,19 @@ static void Task_PartyMenuReplaceMove(u8 taskId)
 
     if (IsPartyMenuTextPrinterActive() != TRUE)
     {
+        u8 slot = GetMoveSlotToReplace();
+
         mon = &gPlayerParty[gPartyMenu.slotId];
-        RemoveMonPPBonus(mon, GetMoveSlotToReplace());
         move = gPartyMenu.learnMoveId;
-        SetMonMoveSlot(mon, move, GetMoveSlotToReplace());
+#ifdef REUSABLE_TMS
+        if (gPartyMenu.learnMoveMethod == LEARN_VIA_TMHM)
+            ReplaceMoveTmHmRetainPp(mon, slot, move);
+        else
+#endif
+        {
+            RemoveMonPPBonus(mon, slot);
+            SetMonMoveSlot(mon, move, slot);
+        }
         Task_LearnedMove(taskId);
     }
 }
@@ -5237,7 +5353,10 @@ static void UseSacredAsh(u8 taskId)
         DisplayPartyPokemonLevelCheck(mon, &sPartyMenuBoxes[gPartyMenu.slotId], DRAW_MENU_BOX_AND_TEXT);
     AnimatePartySlot(sPartyMenuInternal->tLastSlotUsed, 0);
     AnimatePartySlot(gPartyMenu.slotId, 1);
-    PartyMenuModifyHP(taskId, gPartyMenu.slotId, 1, GetMonData(mon, MON_DATA_HP) - hp, Task_SacredAshDisplayHPRestored);
+    if (GetMonData(mon, MON_DATA_MAX_HP) <= 48)
+        PartyMenuModifyHP(taskId, gPartyMenu.slotId, 2, GetMonData(mon, MON_DATA_HP) - hp, Task_SacredAshDisplayHPRestored);
+    else
+        PartyMenuModifyHP(taskId, gPartyMenu.slotId, max(GetMonData(mon, MON_DATA_MAX_HP) / (48 / 2), 1), GetMonData(mon, MON_DATA_HP) - hp, Task_SacredAshDisplayHPRestored);
     ResetHPTaskData(taskId, 0, hp);
     sPartyMenuInternal->tUsedOnSlot = TRUE;
     sPartyMenuInternal->tHadEffect = TRUE;
